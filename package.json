@@ -1,0 +1,12 @@
+{
+  "name": "school-print-cloud",
+  "version": "1.0.0",
+  "private": true,
+  "description": "School Smart Print - website on Vercel. The school PC fetches the jobs and prints them.",
+  "dependencies": {
+    "@vercel/blob": "latest"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

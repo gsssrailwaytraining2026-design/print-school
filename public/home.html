@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Smart Print</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#0f172a;padding-bottom:24px}
+  header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#1e293b;color:#fff}
+  header a{color:#cbd5e1;font-size:14px;text-decoration:none}
+  .wrap{max-width:560px;margin:0 auto;padding:14px}
+  .pline{font-size:13px;color:#475569;margin:0 0 10px}
+  .pline.bad{color:#b91c1c;background:#fee2e2;padding:10px;border-radius:8px;font-size:14px}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tab{flex:1;padding:12px;font-size:15px;font-weight:600;border:0;border-radius:10px;background:#e2e8f0;color:#334155}
+  .tab.on{background:#2563eb;color:#fff}
+  .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  h3{margin:0 0 10px;font-size:15px}
+  label{display:block;font-size:13px;color:#475569;margin:12px 0 6px}
+  input[type=file],select,input[type=number],input[type=text]{width:100%;padding:10px;font-size:15px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+  .chk{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:15px;color:#0f172a}
+  .chk input{width:20px;height:20px}
+  .hint{font-size:12px;color:#64748b;margin:5px 0 0}
+  .row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .row label.r{display:flex;align-items:center;gap:6px;margin:0;font-size:15px;color:#0f172a}
+  .row input[type=radio]{width:18px;height:18px}
+  button{font-family:inherit}
+  #print{width:100%;padding:15px;font-size:17px;font-weight:700;color:#fff;background:#16a34a;border:0;border-radius:10px}
+  #print:disabled{background:#94a3b8}
+  #msg{font-size:14px;margin:10px 0 0;min-height:18px} #msg.bad{color:#dc2626}
+  ul{list-style:none;margin:0;padding:0}
+  li{padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:14px} li:last-child{border-bottom:0}
+  li .top{display:flex;justify-content:space-between;gap:10px}
+  li span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st{font-weight:700;white-space:nowrap}
+  .Queued{color:#d97706}.Printing{color:#2563eb}.Printed{color:#16a34a}.Error{color:#dc2626}.Cancelled{color:#64748b}
+  .second{background:#fef3c7;border-radius:10px;padding:12px;margin-top:8px;font-size:14px}
+  .second button{margin:10px 8px 0 0;padding:11px 14px;font-size:15px;font-weight:700;border:0;border-radius:8px;background:#16a34a;color:#fff}
+  .second button.g{background:#e2e8f0;color:#0f172a}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<header><b>School Smart Print</b><span><span id="who"></span> &middot; <a href="#" id="logout">Logout</a></span></header>
+<div class="wrap">
+  <p class="pline" id="printerLine">Checking the printer...</p>
+  <div class="tabs">
+    <button class="tab on" id="tabDoc" type="button">Documents</button>
+    <button class="tab" id="tabId" type="button">ID Card</button>
+  </div>
+
+  <div id="paneDoc">
+    <div class="card">
+      <h3>Choose files (PDF, JPG, PNG)</h3>
+      <input type="file" id="docFiles" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*">
+      <label for="docPages">Pages to print (PDF only)</label>
+      <input type="text" id="docPages" placeholder="All pages, or for example 1-3, 5, 8-10" autocomplete="off">
+      <p class="hint">Leave empty to print every page.</p>
+      <label for="docNup">Pages per sheet (PDF only)</label>
+      <select id="docNup">
+        <option value="1">1 page per sheet (normal)</option>
+        <option value="2">2 pages per sheet (saves paper)</option>
+        <option value="4">4 pages per sheet (smallest text)</option>
+      </select>
+      <label for="docSides">Print on</label>
+      <select id="docSides">
+        <option value="one">One side</option>
+        <option value="long">Both sides - flip on the long edge (like a book)</option>
+        <option value="short">Both sides - flip on the short edge (like a notepad)</option>
+      </select>
+      <p class="hint" id="sidesHint"></p>
+      <label for="docRot">Rotate</label>
+      <select id="docRot">
+        <option value="0">No rotation</option><option value="90">90&deg; right</option>
+        <option value="180">180&deg;</option><option value="270">90&deg; left</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="docEnh"> Auto-enhance (photos and scans)</label>
+      <label class="chk"><input type="checkbox" id="docCrop"> Auto-crop white borders</label>
+    </div>
+  </div>
+
+  <div id="paneId" class="hide">
+    <div class="card">
+      <h3>Front of card</h3>
+      <input type="file" id="idFront" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+      <label for="rotFront">Rotate front</label>
+      <select id="rotFront"><option value="0">No rotation</option><option value="90">90&deg; right</option><option value="180">180&deg;</option><option value="270">90&deg; left</option></select>
+    </div>
+    <div class="card">
+      <h3>Back of card</h3>
+      <input type="file" id="idBack" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+      <label for="rotBack">Rotate back</label>
+      <select id="rotBack"><option value="0">No rotation</option><option value="90">90&deg; right</option><option value="180">180&deg;</option><option value="270">90&deg; left</option></select>
+      <label class="chk"><input type="checkbox" id="idEnh" checked> Auto-enhance</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label class="r"><input type="radio" name="mode" value="bw" checked> Black &amp; white</label>
+      <label class="r" id="lblColor"><input type="radio" name="mode" value="color"> Colour</label>
+    </div>
+    <p class="hint hide" id="bwOnly">This printer prints in black and white only.</p>
+    <label for="copies">Copies (1 to 50)</label>
+    <input type="number" id="copies" value="1" min="1" max="50" inputmode="numeric">
+    <p id="msg"></p>
+    <button id="print" type="button">Print Now</button>
+  </div>
+
+  <div class="card hide" id="jobsCard"><h3>Print status</h3><ul id="jobs"></ul></div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var tab = "doc", timer = null, jobIds = [], printer = null, busy = false;
+var CHUNK = 3 * 1024 * 1024, MAXFILE = 50 * 1024 * 1024;
+
+function setMsg(t, bad) { var m = $("msg"); m.textContent = t || ""; m.className = bad ? "bad" : ""; }
+function goLogin() { location.href = "/"; }
+
+fetch("/api/me").then(function (r) { if (!r.ok) goLogin(); return r.json(); }).then(function (d) { $("who").textContent = d.name || ""; });
+$("logout").onclick = function (e) { e.preventDefault(); fetch("/api/logout", { method: "POST" }).then(goLogin); };
+
+/* ---- printer information ---- */
+function canPrint() { return printer && printer.online && !printer.none && !printer.no_sumatra; }
+function updateButtons() { $("print").disabled = busy || !canPrint(); }
+function updateSidesHint() {
+  var v = $("docSides").value, h = $("sidesHint");
+  if (v === "one") { h.textContent = ""; return; }
+  h.textContent = (printer && printer.can_duplex) ? "This printer prints both sides automatically."
+    : "This printer cannot print both sides by itself. After side 1 prints, you will be asked to turn the pages over and tap a button for side 2.";
+}
+$("docSides").onchange = updateSidesHint;
+function loadPrinter() {
+  fetch("/api/printer").then(function (r) { if (r.status === 401) goLogin(); return r.json(); }).then(function (p) {
+    printer = p; var line = $("printerLine");
+    if (!p.online) { line.textContent = "The school PC is offline, so printing is not available right now. Please try again in a few minutes."; line.className = "pline bad"; }
+    else if (p.none) { line.textContent = "No default printer is set on the school PC. Please tell the administrator."; line.className = "pline bad"; }
+    else if (p.no_sumatra) { line.textContent = "Printing is not ready on the school PC. Please tell the administrator."; line.className = "pline bad"; }
+    else { line.textContent = "Printing to: " + (p.name || "the school printer"); line.className = "pline"; }
+    if (p.can_color === false) {
+      $("lblColor").classList.add("hide"); $("bwOnly").classList.remove("hide");
+      document.querySelector("input[name=mode][value=bw]").checked = true;
+    }
+    updateSidesHint(); updateButtons();
+  }).catch(function () { $("printerLine").textContent = ""; });
+}
+loadPrinter(); setInterval(loadPrinter, 60000);
+
+/* ---- tabs ---- */
+function showTab(t) {
+  tab = t; $("paneDoc").classList.toggle("hide", t !== "doc"); $("paneId").classList.toggle("hide", t !== "id");
+  $("tabDoc").classList.toggle("on", t === "doc"); $("tabId").classList.toggle("on", t === "id"); setMsg("");
+}
+$("tabDoc").onclick = function () { showTab("doc"); };
+$("tabId").onclick = function () { showTab("id"); };
+
+/* ---- upload a file in pieces of 3 MB ---- */
+function uid() { return (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(16) + Math.random().toString(16).slice(2) + "00000000000000000000")).slice(0, 36); }
+async function uploadFile(file, label) {
+  if (file.size > MAXFILE) throw new Error(file.name + " is larger than 50 MB.");
+  if (!file.size) throw new Error(file.name + " is empty.");
+  var id = uid(), total = Math.ceil(file.size / CHUNK);
+  for (var i = 0; i < total; i++) {
+    setMsg("Uploading " + label + " (" + Math.round(100 * i / total) + "%)...");
+    var r = await fetch("/api/chunk?u=" + id + "&n=" + i + "&total=" + total, {
+      method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file.slice(i * CHUNK, (i + 1) * CHUNK) });
+    if (r.status === 401) { goLogin(); throw new Error("Please log in again."); }
+    if (!r.ok) { var d = {}; try { d = await r.json(); } catch (e) {} throw new Error(d.error || "Upload failed. Please try again."); }
+  }
+  return { uploadId: id, total: total, name: file.name };
+}
+
+/* ---- Print Now ---- */
+$("print").onclick = async function () {
+  var copies = Math.max(1, Math.min(parseInt($("copies").value, 10) || 1, 50));
+  var opts = { copies: copies, mode: document.querySelector("input[name=mode]:checked").value };
+  var body, uploads = [];
+  try {
+    busy = true; updateButtons();
+    if (tab === "doc") {
+      var files = $("docFiles").files;
+      if (!files.length) throw new Error("Please choose at least one file.");
+      for (var i = 0; i < files.length; i++) uploads.push(await uploadFile(files[i], files[i].name));
+      Object.assign(opts, { pages: $("docPages").value, nup: $("docNup").value, sides: $("docSides").value,
+        rotate: $("docRot").value, enhance: $("docEnh").checked, crop: $("docCrop").checked });
+      body = { type: "doc", files: uploads, opts: opts };
+    } else {
+      var f = $("idFront").files[0], b = $("idBack").files[0];
+      if (!f || !b) throw new Error("Please choose both the front and the back photo.");
+      var u1 = await uploadFile(f, "front"), u2 = await uploadFile(b, "back");
+      u1.role = "front"; u2.role = "back";
+      Object.assign(opts, { rf: $("rotFront").value, rb: $("rotBack").value, enhance: $("idEnh").checked });
+      body = { type: "id", files: [u1, u2], opts: opts };
+    }
+    setMsg("Sending to the school printer...");
+    var r = await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    var d = await r.json();
+    if (r.status === 401) { goLogin(); return; }
+    if (!r.ok) throw new Error(d.error || "Could not send the print job.");
+    jobIds = jobIds.concat(d.ids); setMsg("Sent. The school PC will print it in a few seconds.");
+    $("jobsCard").classList.remove("hide"); startPolling();
+  } catch (e) { setMsg(e.message || "Something went wrong.", true); }
+  busy = false; updateButtons();
+};
+
+/* ---- second side of a two-sided job ---- */
+function secondSide(id, cancel) {
+  fetch("/api/second", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, cancel: !!cancel }) })
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (x) {
+      if (!x.ok) throw new Error(x.d.error || "Could not print the second side.");
+      if (x.d.id) jobIds.push(x.d.id);
+      startPolling();
+    }).catch(function (e) { setMsg(e.message, true); poll(); });
+}
+
+/* ---- status ---- */
+function startPolling() { if (!timer) { poll(); timer = setInterval(poll, 2000); } }
+function poll() {
+  fetch("/api/status?ids=" + jobIds.join(",")).then(function (r) { if (r.status === 401) goLogin(); return r.json(); }).then(function (data) {
+    var ul = $("jobs"); ul.innerHTML = ""; var working = false;
+    jobIds.forEach(function (id) {
+      var j = data[id]; if (!j) return;
+      var label = "Printed", cls = "Printed", s = j.status;
+      if (s === "queued" || s === "received") { label = "Queued"; cls = "Queued"; working = true; }
+      else if (s === "printing") { label = "Printing"; cls = "Printing"; working = true; }
+      else if (s === "cancelled") { label = "Cancelled"; cls = "Cancelled"; }
+      else if (s !== "printed") { label = "Error"; cls = "Error"; }
+      var li = document.createElement("li"), top = document.createElement("div"); top.className = "top";
+      var n = document.createElement("span"); n.className = "n"; n.textContent = j.name;
+      var st = document.createElement("span"); st.className = "st " + cls; st.textContent = label;
+      top.appendChild(n); top.appendChild(st); li.appendChild(top);
+      if (cls === "Error") { var em = document.createElement("div"); em.className = "hint"; em.textContent = s.replace(/^error:\s*/, ""); li.appendChild(em); }
+      if (j.second) {
+        var box = document.createElement("div"); box.className = "second";
+        var hint = (printer && printer.hint) ? printer.hint : "Turn the pages over and put them back in the tray.";
+        box.appendChild(document.createTextNode("Side 1 is printed. " + hint + " Then tap the button for side 2. (Available for 20 minutes.)"));
+        box.appendChild(document.createElement("br"));
+        var b1 = document.createElement("button"); b1.textContent = "Print second side"; b1.onclick = function () { secondSide(id, false); };
+        var b2 = document.createElement("button"); b2.className = "g"; b2.textContent = "Cancel"; b2.onclick = function () { secondSide(id, true); };
+        box.appendChild(b1); box.appendChild(b2); li.appendChild(box);
+      }
+      ul.appendChild(li);
+    });
+    if (!working) { clearInterval(timer); timer = null; }
+  }).catch(function () {});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/ping", "destination": "/api/session?op=ping" },
+    { "source": "/api/login", "destination": "/api/session?op=login" },
+    { "source": "/api/logout", "destination": "/api/session?op=logout" },
+    { "source": "/api/me", "destination": "/api/session?op=me" },
+    { "source": "/api/teachers", "destination": "/api/session?op=teachers" },
+    { "source": "/api/printer", "destination": "/api/session?op=printer" },
+    { "source": "/api/agent/ping", "destination": "/api/agent?op=ping" },
+    { "source": "/api/agent/next", "destination": "/api/agent?op=next" },
+    { "source": "/api/agent/ack", "destination": "/api/agent?op=ack" },
+    { "source": "/api/agent/update", "destination": "/api/agent?op=update" },
+    { "source": "/api/agent/sync", "destination": "/api/agent?op=sync" }
+  ],
+  "functions": { "api/**/*.js": { "maxDuration": 30 } }
+}
