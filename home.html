@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Smart Print</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#0f172a;padding-bottom:24px}
+  header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#1e293b;color:#fff}
+  header a{color:#cbd5e1;font-size:14px;text-decoration:none}
+  .wrap{max-width:560px;margin:0 auto;padding:14px}
+  .pline{font-size:13px;color:#475569;margin:0 0 10px}
+  .pline.bad{color:#b91c1c;background:#fee2e2;padding:10px;border-radius:8px;font-size:14px}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tab{flex:1;padding:12px;font-size:15px;font-weight:600;border:0;border-radius:10px;background:#e2e8f0;color:#334155}
+  .tab.on{background:#2563eb;color:#fff}
+  .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  h3{margin:0 0 10px;font-size:15px}
+  label{display:block;font-size:13px;color:#475569;margin:12px 0 6px}
+  input[type=file],select,input[type=number],input[type=text]{width:100%;padding:10px;font-size:15px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+  .chk{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:15px;color:#0f172a}
+  .chk input{width:20px;height:20px}
+  .hint{font-size:12px;color:#64748b;margin:5px 0 0}
+  .row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .row label.r{display:flex;align-items:center;gap:6px;margin:0;font-size:15px;color:#0f172a}
+  .row input[type=radio]{width:18px;height:18px}
+  button{font-family:inherit}
+  #print{width:100%;padding:15px;font-size:17px;font-weight:700;color:#fff;background:#16a34a;border:0;border-radius:10px}
+  #print:disabled{background:#94a3b8}
+  #previewBtn{width:100%;padding:13px;font-size:16px;font-weight:700;color:#2563eb;background:#fff;border:2px solid #2563eb;border-radius:10px;margin:12px 0 10px}
+  #previewBtn:disabled{color:#94a3b8;border-color:#94a3b8}
+  #msg{font-size:14px;margin:10px 0 0;min-height:18px} #msg.bad{color:#dc2626}
+  ul{list-style:none;margin:0;padding:0}
+  li{padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:14px} li:last-child{border-bottom:0}
+  li .top{display:flex;justify-content:space-between;gap:10px}
+  li span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st{font-weight:700;white-space:nowrap}
+  .Queued{color:#d97706}.Printing{color:#2563eb}.Printed{color:#16a34a}.Error{color:#dc2626}.Cancelled{color:#64748b}
+  .second{background:#fef3c7;border-radius:10px;padding:12px;margin-top:8px;font-size:14px}
+  .second button{margin:10px 8px 0 0;padding:11px 14px;font-size:15px;font-weight:700;border:0;border-radius:8px;background:#16a34a;color:#fff}
+  .second button.g{background:#e2e8f0;color:#0f172a}
+  .sm{padding:10px 14px;font-size:14px;font-weight:700;border:0;border-radius:8px;background:#2563eb;color:#fff}
+  .sm.g{background:#e2e8f0;color:#0f172a}
+  .idprev{display:flex;align-items:center;gap:12px;margin-top:10px}
+  .idprev img{width:120px;height:auto;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.88);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:12px}
+  .mbox{background:#fff;border-radius:14px;padding:14px;width:100%;max-width:560px}
+  .mbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  #cropStage{display:flex;justify-content:center;background:#0f172a;border-radius:8px;padding:6px}
+  #cropCv{touch-action:none;max-width:100%}
+  #pvList canvas{width:100%;height:auto;border:1px solid #cbd5e1;border-radius:6px;margin:6px 0;background:#fff}
+  #pvList .cap{font-size:12px;color:#64748b;margin:8px 0 0}
+  .hide{display:none!important}
+</style>
+</head>
+<body>
+<header><b>School Smart Print</b><span><span id="who"></span> &middot; <a href="#" id="logout">Logout</a></span></header>
+<div class="wrap">
+  <p class="pline" id="printerLine">Checking the printer...</p>
+  <div class="tabs">
+    <button class="tab on" id="tabDoc" type="button">Documents</button>
+    <button class="tab" id="tabId" type="button">ID Card</button>
+  </div>
+
+  <div id="paneDoc">
+    <div class="card">
+      <h3>Choose files (PDF, JPG, PNG)</h3>
+      <input type="file" id="docFiles" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*">
+      <label for="docPages">Pages to print (PDF only)</label>
+      <input type="text" id="docPages" placeholder="All pages, or for example 1-3, 5, 8-10" autocomplete="off">
+      <p class="hint">Leave empty to print every page.</p>
+      <label for="docNup">Pages per sheet (PDF only)</label>
+      <select id="docNup">
+        <option value="1">1 page per sheet (normal)</option>
+        <option value="2">2 pages per sheet (saves paper)</option>
+        <option value="4">4 pages per sheet (smallest text)</option>
+      </select>
+      <label for="docSides">Print on</label>
+      <select id="docSides">
+        <option value="one">One side</option>
+        <option value="long">Both sides - flip on the long edge (like a book)</option>
+        <option value="short">Both sides - flip on the short edge (like a notepad)</option>
+      </select>
+      <p class="hint" id="sidesHint"></p>
+      <label for="docRot">Rotate</label>
+      <select id="docRot">
+        <option value="0">No rotation</option><option value="90">90&deg; right</option>
+        <option value="180">180&deg;</option><option value="270">90&deg; left</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="docEnh"> Auto-enhance (photos and scans)</label>
+      <label class="chk"><input type="checkbox" id="docCrop"> Auto-crop white borders</label>
+    </div>
+  </div>
+
+  <div id="paneId" class="hide">
+    <div class="card">
+      <h3>Front of card</h3>
+      <input type="file" id="idFront" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+      <p class="hint">After choosing the photo, drag the corners so only the card is inside the box.</p>
+      <div class="idprev hide" id="idFrontBox"><img id="idFrontImg" alt=""><button type="button" class="sm g" id="idFrontEdit">Crop again</button></div>
+    </div>
+    <div class="card">
+      <h3>Back of card</h3>
+      <input type="file" id="idBack" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+      <div class="idprev hide" id="idBackBox"><img id="idBackImg" alt=""><button type="button" class="sm g" id="idBackEdit">Crop again</button></div>
+      <label class="chk"><input type="checkbox" id="idEnh"> Auto-enhance (only for faint photos)</label>
+      <p class="hint">Tip: photograph the card flat, close up and in good light, without glare.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label class="r"><input type="radio" name="mode" value="bw" checked> Black &amp; white</label>
+      <label class="r" id="lblColor"><input type="radio" name="mode" value="color"> Colour</label>
+    </div>
+    <p class="hint hide" id="bwOnly">This printer prints in black and white only.</p>
+    <label for="copies">Copies (1 to 50)</label>
+    <input type="number" id="copies" value="1" min="1" max="50" inputmode="numeric">
+    <button id="previewBtn" type="button">Preview</button>
+    <p id="msg"></p>
+    <button id="print" type="button">Print Now</button>
+  </div>
+
+  <div class="card hide" id="jobsCard"><h3>Print status</h3><ul id="jobs"></ul></div>
+</div>
+
+<div id="cropModal" class="modal hide"><div class="mbox">
+  <h3 id="cropTitle">Crop</h3>
+  <p class="hint" style="margin:0 0 8px">Drag the corners to fit the card. Drag inside the box to move it.</p>
+  <div id="cropStage"><canvas id="cropCv"></canvas></div>
+  <label class="chk"><input type="checkbox" id="cropLock" checked> Keep card shape</label>
+  <div class="mbtns">
+    <button type="button" class="sm g" id="cropRot">Rotate 90&deg;</button>
+    <button type="button" class="sm g" id="cropCancel">Cancel</button>
+    <button type="button" class="sm" id="cropOk">Use this crop</button>
+  </div>
+</div></div>
+
+<div id="pvModal" class="modal hide"><div class="mbox">
+  <h3>Print preview</h3>
+  <p class="hint" id="pvNote" style="margin:0 0 6px"></p>
+  <div id="pvList"></div>
+  <div class="mbtns"><button type="button" class="sm" id="pvClose">Close</button></div>
+</div></div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var tab = "doc", timer = null, jobIds = [], printer = null, busy = false;
+var CHUNK = 3 * 1024 * 1024, MAXFILE = 50 * 1024 * 1024;
+var RATIO = 1011 / 638;   /* ID card shape, same as the school PC sheet */
+
+function setMsg(t, bad) { var m = $("msg"); m.textContent = t || ""; m.className = bad ? "bad" : ""; }
+function goLogin() { location.href = "/"; }
+
+fetch("/api/me").then(function (r) { if (!r.ok) goLogin(); return r.json(); }).then(function (d) { $("who").textContent = d.name || ""; });
+$("logout").onclick = function (e) { e.preventDefault(); fetch("/api/logout", { method: "POST" }).then(goLogin); };
+
+/* ---- printer information ---- */
+function canPrint() { return printer && printer.online && !printer.none && !printer.no_sumatra; }
+function updateButtons() { $("print").disabled = busy || !canPrint(); $("previewBtn").disabled = busy; }
+function updateSidesHint() {
+  var v = $("docSides").value, h = $("sidesHint");
+  if (v === "one") { h.textContent = ""; return; }
+  h.textContent = (printer && printer.can_duplex) ? "This printer prints both sides automatically."
+    : "This printer cannot print both sides by itself. After side 1 prints, you will be asked to turn the pages over and tap a button for side 2.";
+}
+$("docSides").onchange = updateSidesHint;
+function loadPrinter() {
+  fetch("/api/printer").then(function (r) { if (r.status === 401) goLogin(); return r.json(); }).then(function (p) {
+    printer = p; var line = $("printerLine");
+    if (!p.online) { line.textContent = "The school PC is offline, so printing is not available right now. Please try again in a few minutes."; line.className = "pline bad"; }
+    else if (p.none) { line.textContent = "No default printer is set on the school PC. Please tell the administrator."; line.className = "pline bad"; }
+    else if (p.no_sumatra) { line.textContent = "Printing is not ready on the school PC. Please tell the administrator."; line.className = "pline bad"; }
+    else { line.textContent = "Printing to: " + (p.name || "the school printer"); line.className = "pline"; }
+    if (p.can_color === false) {
+      $("lblColor").classList.add("hide"); $("bwOnly").classList.remove("hide");
+      document.querySelector("input[name=mode][value=bw]").checked = true;
+    }
+    updateSidesHint(); updateButtons();
+  }).catch(function () { $("printerLine").textContent = ""; });
+}
+loadPrinter(); setInterval(loadPrinter, 60000);
+
+/* ---- tabs ---- */
+function showTab(t) {
+  tab = t; $("paneDoc").classList.toggle("hide", t !== "doc"); $("paneId").classList.toggle("hide", t !== "id");
+  $("tabDoc").classList.toggle("on", t === "doc"); $("tabId").classList.toggle("on", t === "id"); setMsg("");
+}
+$("tabDoc").onclick = function () { showTab("doc"); };
+$("tabId").onclick = function () { showTab("id"); };
+
+/* =====================  ID CARD CROP TOOL  ===================== */
+var C = { img: null, rot: 0, src: null, box: null, s: 1, cb: null, drag: null };
+
+function loadBitmap(file) {
+  if (window.createImageBitmap) {
+    return createImageBitmap(file, { imageOrientation: "from-image" }).catch(function () { return loadImg(file); });
+  }
+  return loadImg(file);
+}
+function loadImg(file) {
+  return new Promise(function (ok, no) {
+    var u = URL.createObjectURL(file), im = new Image();
+    im.onload = function () { ok(im); }; im.onerror = function () { no(new Error("Cannot read this photo.")); }; im.src = u;
+  });
+}
+function buildSrc() {
+  var im = C.img, r = C.rot, iw = im.width, ih = im.height;
+  var sw = (r % 180) ? ih : iw, sh = (r % 180) ? iw : ih, k = Math.min(1, 2400 / Math.max(sw, sh));
+  var cv = document.createElement("canvas"); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+  var x = cv.getContext("2d"); x.translate(cv.width / 2, cv.height / 2); x.rotate(r * Math.PI / 180);
+  x.drawImage(im, -iw * k / 2, -ih * k / 2, iw * k, ih * k);
+  C.src = cv;
+  var maxW = Math.min(window.innerWidth - 56, 520), maxH = window.innerHeight * 0.5;
+  C.s = Math.min(maxW / cv.width, maxH / cv.height);
+  var c = $("cropCv"); c.width = Math.round(cv.width * C.s); c.height = Math.round(cv.height * C.s);
+}
+function resetBox() {
+  var W = C.src.width, H = C.src.height;
+  if ($("cropLock").checked) {
+    var w = W * 0.92, h = w / RATIO;
+    if (h > H * 0.92) { h = H * 0.92; w = h * RATIO; }
+    C.box = { x: (W - w) / 2, y: (H - h) / 2, w: w, h: h };
+  } else C.box = { x: W * 0.04, y: H * 0.04, w: W * 0.92, h: H * 0.92 };
+}
+function drawCrop() {
+  var c = $("cropCv"), x = c.getContext("2d"), s = C.s, b = C.box, cw = c.width, ch = c.height;
+  x.clearRect(0, 0, cw, ch); x.drawImage(C.src, 0, 0, cw, ch);
+  x.fillStyle = "rgba(0,0,0,.55)";
+  x.fillRect(0, 0, cw, b.y * s); x.fillRect(0, (b.y + b.h) * s, cw, ch - (b.y + b.h) * s);
+  x.fillRect(0, b.y * s, b.x * s, b.h * s); x.fillRect((b.x + b.w) * s, b.y * s, cw - (b.x + b.w) * s, b.h * s);
+  x.strokeStyle = "#fff"; x.lineWidth = 2; x.strokeRect(b.x * s, b.y * s, b.w * s, b.h * s);
+  x.fillStyle = "#2563eb"; x.strokeStyle = "#fff";
+  corners().forEach(function (p) { x.beginPath(); x.arc(p[0] * s, p[1] * s, 10, 0, 6.2832); x.fill(); x.stroke(); });
+}
+function corners() { var b = C.box; return [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]; }
+function srcPoint(e) {
+  var r = $("cropCv").getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * C.src.width, y: (e.clientY - r.top) / r.height * C.src.height };
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+$("cropCv").addEventListener("pointerdown", function (e) {
+  if (!C.src) return;
+  var p = srcPoint(e), cs = corners(), hitR = 30 / C.s, b = C.box, i, best = -1, bd = 1e9;
+  for (i = 0; i < 4; i++) { var d = Math.hypot(cs[i][0] - p.x, cs[i][1] - p.y); if (d < hitR && d < bd) { bd = d; best = i; } }
+  if (best >= 0) C.drag = { kind: "corner", opp: cs[(best + 2) % 4] };
+  else if (p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) C.drag = { kind: "move", dx: p.x - b.x, dy: p.y - b.y };
+  else C.drag = null;
+  if (C.drag) { try { $("cropCv").setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); }
+});
+$("cropCv").addEventListener("pointermove", function (e) {
+  var d = C.drag; if (!d) return;
+  var p = srcPoint(e), W = C.src.width, H = C.src.height, b = C.box;
+  if (d.kind === "move") {
+    b.x = clamp(p.x - d.dx, 0, W - b.w); b.y = clamp(p.y - d.dy, 0, H - b.h);
+  } else {
+    var ox = d.opp[0], oy = d.opp[1], px = clamp(p.x, 0, W), py = clamp(p.y, 0, H);
+    var sx = px >= ox ? 1 : -1, sy = py >= oy ? 1 : -1, w, h, minW = 60;
+    if ($("cropLock").checked) {
+      w = Math.max(Math.abs(px - ox), Math.abs(py - oy) * RATIO);
+      var maxW = sx > 0 ? W - ox : ox, maxH = sy > 0 ? H - oy : oy;
+      if (w > maxW) w = maxW; h = w / RATIO;
+      if (h > maxH) { h = maxH; w = h * RATIO; }
+      if (w < minW) { w = minW; h = w / RATIO; }
+    } else { w = Math.max(Math.abs(px - ox), minW); h = Math.max(Math.abs(py - oy), minW); }
+    b.x = sx > 0 ? ox : ox - w; b.y = sy > 0 ? oy : oy - h; b.w = w; b.h = h;
+    b.x = clamp(b.x, 0, W - b.w); b.y = clamp(b.y, 0, H - b.h);
+  }
+  drawCrop(); e.preventDefault();
+});
+function endDrag() { C.drag = null; }
+$("cropCv").addEventListener("pointerup", endDrag); $("cropCv").addEventListener("pointercancel", endDrag);
+$("cropLock").onchange = function () { if (C.src) { resetBox(); drawCrop(); } };
+$("cropRot").onclick = function () { C.rot = (C.rot + 90) % 360; buildSrc(); resetBox(); drawCrop(); };
+function closeCrop(result) {
+  $("cropModal").classList.add("hide"); document.body.style.overflow = "";
+  var cb = C.cb; C.cb = null; C.src = null; if (cb) cb(result);
+}
+$("cropCancel").onclick = function () { closeCrop(null); };
+$("cropOk").onclick = function () {
+  var b = C.box, k = Math.min(1, 2200 / b.w), out = document.createElement("canvas");
+  out.width = Math.round(b.w * k); out.height = Math.round(b.h * k);
+  out.getContext("2d").drawImage(C.src, b.x, b.y, b.w, b.h, 0, 0, out.width, out.height);
+  out.toBlob(function (blob) {
+    if (!blob) { closeCrop(null); return; }
+    closeCrop({ blob: blob, url: URL.createObjectURL(blob) });
+  }, "image/jpeg", 0.92);
+};
+function openCrop(file, title, cb) {
+  loadBitmap(file).then(function (im) {
+    C.img = im; C.rot = 0; C.cb = cb; $("cropTitle").textContent = title;
+    $("cropModal").classList.remove("hide"); document.body.style.overflow = "hidden";
+    buildSrc(); resetBox(); drawCrop();
+  }).catch(function (e) { setMsg(e.message || "Cannot read this photo.", true); cb(null); });
+}
+
+/* front and back photos */
+var idState = { front: null, back: null };
+function wireId(role, label) {
+  var inp = $(role === "front" ? "idFront" : "idBack"), box = $(role === "front" ? "idFrontBox" : "idBackBox"),
+      img = $(role === "front" ? "idFrontImg" : "idBackImg"), edit = $(role === "front" ? "idFrontEdit" : "idBackEdit");
+  function run(file) {
+    openCrop(file, label, function (res) {
+      if (!res) { if (!idState[role]) { inp.value = ""; box.classList.add("hide"); } return; }
+      idState[role] = { orig: file, blob: res.blob, url: res.url };
+      img.src = res.url; box.classList.remove("hide");
+    });
+  }
+  inp.onchange = function () { var f = inp.files[0]; if (f) { idState[role] = null; run(f); } else { idState[role] = null; box.classList.add("hide"); } };
+  edit.onclick = function () { if (idState[role]) run(idState[role].orig); };
+}
+wireId("front", "Front of card"); wireId("back", "Back of card");
+
+/* ---- upload a file in pieces of 3 MB ---- */
+function uid() { return (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(16) + Math.random().toString(16).slice(2) + "00000000000000000000")).slice(0, 36); }
+async function uploadFile(file, label) {
+  if (file.size > MAXFILE) throw new Error(file.name + " is larger than 50 MB.");
+  if (!file.size) throw new Error(file.name + " is empty.");
+  var id = uid(), total = Math.ceil(file.size / CHUNK);
+  for (var i = 0; i < total; i++) {
+    setMsg("Uploading " + label + " (" + Math.round(100 * i / total) + "%)...");
+    var r = await fetch("/api/chunk?u=" + id + "&n=" + i + "&total=" + total, {
+      method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file.slice(i * CHUNK, (i + 1) * CHUNK) });
+    if (r.status === 401) { goLogin(); throw new Error("Please log in again."); }
+    if (!r.ok) { var d = {}; try { d = await r.json(); } catch (e) {} throw new Error(d.error || "Upload failed. Please try again."); }
+  }
+  return { uploadId: id, total: total, name: file.name };
+}
+
+/* ---- Print Now ---- */
+$("print").onclick = async function () {
+  var copies = Math.max(1, Math.min(parseInt($("copies").value, 10) || 1, 50));
+  var opts = { copies: copies, mode: document.querySelector("input[name=mode]:checked").value };
+  var body, uploads = [];
+  try {
+    busy = true; updateButtons();
+    if (tab === "doc") {
+      var files = $("docFiles").files;
+      if (!files.length) throw new Error("Please choose at least one file.");
+      for (var i = 0; i < files.length; i++) uploads.push(await uploadFile(files[i], files[i].name));
+      Object.assign(opts, { pages: $("docPages").value, nup: $("docNup").value, sides: $("docSides").value,
+        rotate: $("docRot").value, enhance: $("docEnh").checked, crop: $("docCrop").checked });
+      body = { type: "doc", files: uploads, opts: opts };
+    } else {
+      if (!idState.front || !idState.back) throw new Error("Please choose and crop both the front and the back photo.");
+      var f = new File([idState.front.blob], "front.jpg", { type: "image/jpeg" });
+      var b = new File([idState.back.blob], "back.jpg", { type: "image/jpeg" });
+      var u1 = await uploadFile(f, "front"), u2 = await uploadFile(b, "back");
+      u1.role = "front"; u2.role = "back";
+      /* rotation is already done in the crop step */
+      Object.assign(opts, { rf: "0", rb: "0", enhance: $("idEnh").checked });
+      body = { type: "id", files: [u1, u2], opts: opts };
+    }
+    setMsg("Sending to the school printer...");
+    var r = await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    var d = await r.json();
+    if (r.status === 401) { goLogin(); return; }
+    if (!r.ok) throw new Error(d.error || "Could not send the print job.");
+    jobIds = jobIds.concat(d.ids); setMsg("Sent. The school PC will print it in a few seconds.");
+    $("jobsCard").classList.remove("hide"); startPolling();
+  } catch (e) { setMsg(e.message || "Something went wrong.", true); }
+  busy = false; updateButtons();
+};
+
+/* =====================  PREVIEW (made on the phone)  ===================== */
+var PDFJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+var PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve();
+  return new Promise(function (ok, no) {
+    var s = document.createElement("script"); s.src = PDFJS_URL;
+    s.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; ok(); };
+    s.onerror = function () { no(new Error("Could not load the PDF viewer. Check your internet and try again.")); };
+    document.head.appendChild(s);
+  });
+}
+function parsePagesText(spec, total) {
+  spec = (spec || "").replace(/\s/g, "");
+  if (!spec) { var all = []; for (var i = 0; i < total; i++) all.push(i); return all; }
+  var set = {}, parts = spec.split(",");
+  parts.forEach(function (p) {
+    if (!p) return;
+    var m = /^(\d+)(?:(-)(\d*))?$/.exec(p);
+    if (!m) throw new Error("Pages: '" + p + "' is not valid. Use for example 1-3, 5, 8-10.");
+    var a = parseInt(m[1], 10), z = m[2] ? (m[3] ? parseInt(m[3], 10) : total) : a;
+    if (a < 1 || z < a) throw new Error("Pages: '" + p + "' is not valid.");
+    if (z > total) throw new Error("The file has only " + total + " pages, but you asked for page " + z + ".");
+    for (var k = a; k <= z; k++) set[k - 1] = 1;
+  });
+  return Object.keys(set).map(Number).sort(function (a, b) { return a - b; });
+}
+function rotateCanvas(src, deg) {
+  deg = ((deg % 360) + 360) % 360; if (!deg) return src;
+  var sw = (deg % 180) ? src.height : src.width, sh = (deg % 180) ? src.width : src.height;
+  var cv = document.createElement("canvas"); cv.width = sw; cv.height = sh;
+  var x = cv.getContext("2d"); x.translate(sw / 2, sh / 2); x.rotate(deg * Math.PI / 180);
+  x.drawImage(src, -src.width / 2, -src.height / 2); return cv;
+}
+function toGray(cv) {
+  var x = cv.getContext("2d"), d = x.getImageData(0, 0, cv.width, cv.height), p = d.data;
+  for (var i = 0; i < p.length; i += 4) { var g = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; p[i] = p[i + 1] = p[i + 2] = g; }
+  x.putImageData(d, 0, 0); return cv;
+}
+function drawContain(x, src, bx, by, bw, bh, border) {
+  var k = Math.min(bw / src.width, bh / src.height), w = src.width * k, h = src.height * k, px = bx + (bw - w) / 2, py = by + (bh - h) / 2;
+  x.drawImage(src, px, py, w, h);
+  if (border) { x.strokeStyle = "#999"; x.lineWidth = 1; x.strokeRect(px, py, w, h); }
+}
+function newSheet(w, h) {
+  var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  var x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); return { cv: cv, x: x };
+}
+function makeSheet(items, nup) {
+  var s, m = 14, i;
+  if (nup === 2) {
+    s = newSheet(850, 600);
+    for (i = 0; i < items.length; i++) drawContain(s.x, items[i], m + i * 425, m, 425 - 2 * m, 600 - 2 * m, true);
+  } else if (nup === 4) {
+    s = newSheet(600, 850);
+    for (i = 0; i < items.length; i++) drawContain(s.x, items[i], m + (i % 2) * 300, m + Math.floor(i / 2) * 425, 300 - 2 * m, 425 - 2 * m, true);
+  } else {
+    s = newSheet(600, 850); drawContain(s.x, items[0], 0, 0, 600, 850, false);
+  }
+  return s.cv;
+}
+async function pdfPages(file, spec, rot, limit) {
+  await loadPdfJs();
+  var buf = await file.arrayBuffer(), pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+  var idx = parsePagesText(spec, pdf.numPages), out = [], n = Math.min(idx.length, limit);
+  for (var i = 0; i < n; i++) {
+    var page = await pdf.getPage(idx[i] + 1), vp0 = page.getViewport({ scale: 1 }), sc = 700 / Math.max(vp0.width, vp0.height);
+    var vp = page.getViewport({ scale: sc }), cv = document.createElement("canvas");
+    cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+    out.push(rotateCanvas(cv, rot));
+  }
+  return { pages: out, count: idx.length };
+}
+function addPv(title, cv) {
+  var cap = document.createElement("p"); cap.className = "cap"; cap.textContent = title;
+  $("pvList").appendChild(cap); $("pvList").appendChild(cv);
+}
+async function previewDocs() {
+  var files = $("docFiles").files; if (!files.length) throw new Error("Please choose a file first.");
+  var gray = document.querySelector("input[name=mode]:checked").value === "bw";
+  var nup = parseInt($("docNup").value, 10), rot = parseInt($("docRot").value, 10) || 0, copies = Math.max(1, Math.min(parseInt($("copies").value, 10) || 1, 50));
+  var sides = $("docSides").value, shown = 0, note = [], MAXSHEETS = 6;
+  for (var f = 0; f < files.length && shown < MAXSHEETS; f++) {
+    var file = files[f], isPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf", items, count;
+    if (isPdf) {
+      setMsg("Preparing preview...");
+      var r = await pdfPages(file, $("docPages").value, rot, (MAXSHEETS - shown) * nup); items = r.pages; count = r.count;
+      var sheets = Math.ceil(count / nup), paper = (sides !== "one") ? Math.ceil(sheets / 2) : sheets;
+      note.push(file.name + ": " + count + " page(s), " + sheets + " sheet side(s), " + (paper * copies) + " sheet(s) of paper for " + copies + " copy(ies).");
+      for (var i = 0; i < items.length && shown < MAXSHEETS; i += nup) {
+        var cv = makeSheet(items.slice(i, i + nup), nup); if (gray) toGray(cv);
+        addPv(file.name + " - sheet " + (Math.floor(i / nup) + 1), cv); shown++;
+      }
+    } else {
+      var im = await loadBitmap(file), c0 = document.createElement("canvas"), k = Math.min(1, 1400 / Math.max(im.width, im.height));
+      c0.width = Math.round(im.width * k); c0.height = Math.round(im.height * k); c0.getContext("2d").drawImage(im, 0, 0, c0.width, c0.height);
+      var pg = makeSheet([rotateCanvas(c0, rot)], 1); if (gray) toGray(pg);
+      addPv(file.name + " - sheet 1", pg); shown++;
+      note.push(file.name + ": 1 sheet of paper per copy.");
+    }
+  }
+  $("pvNote").textContent = note.join(" ") + " Auto-enhance and auto-crop are not shown here. The school PC does the final layout.";
+}
+async function previewId() {
+  if (!idState.front || !idState.back) throw new Error("Please choose and crop both the front and the back photo first.");
+  var gray = document.querySelector("input[name=mode]:checked").value === "bw", copies = Math.max(1, Math.min(parseInt($("copies").value, 10) || 1, 50));
+  var W = 2480, H = 3508, k = 600 / W, s = newSheet(600, Math.round(H * k)), cw = 1011, ch = 638, i, srcs = [];
+  for (i = 0; i < 2; i++) srcs.push(await loadBitmap(idState[i ? "back" : "front"].blob));
+  srcs.forEach(function (im, i) {
+    var bx = (W - cw) / 2 * k, by = (400 + i * (ch + 150)) * k;
+    drawContain(s.x, im, bx, by, cw * k, ch * k, true);
+  });
+  if (gray) toGray(s.cv);
+  addPv("ID card sheet (front on top, back below)", s.cv);
+  $("pvNote").textContent = "1 sheet of paper per copy (" + copies + " in total). The card is printed about 85 by 54 mm. Measure the first print once to check the size.";
+}
+$("previewBtn").onclick = async function () {
+  $("pvList").innerHTML = ""; $("pvNote").textContent = "";
+  try {
+    busy = true; updateButtons(); setMsg("Preparing preview...");
+    if (tab === "doc") await previewDocs(); else await previewId();
+    setMsg(""); $("pvModal").classList.remove("hide"); document.body.style.overflow = "hidden";
+  } catch (e) { setMsg(e.message || "Preview failed.", true); }
+  busy = false; updateButtons();
+};
+$("pvClose").onclick = function () { $("pvModal").classList.add("hide"); document.body.style.overflow = ""; $("pvList").innerHTML = ""; };
+
+/* ---- second side of a two-sided job ---- */
+function secondSide(id, cancel) {
+  fetch("/api/second", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, cancel: !!cancel }) })
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (x) {
+      if (!x.ok) throw new Error(x.d.error || "Could not print the second side.");
+      if (x.d.id) jobIds.push(x.d.id);
+      startPolling();
+    }).catch(function (e) { setMsg(e.message, true); poll(); });
+}
+
+/* ---- status ---- */
+function startPolling() { if (!timer) { poll(); timer = setInterval(poll, 2000); } }
+function poll() {
+  fetch("/api/status?ids=" + jobIds.join(",")).then(function (r) { if (r.status === 401) goLogin(); return r.json(); }).then(function (data) {
+    var ul = $("jobs"); ul.innerHTML = ""; var working = false;
+    jobIds.forEach(function (id) {
+      var j = data[id]; if (!j) return;
+      var label = "Printed", cls = "Printed", s = j.status;
+      if (s === "queued" || s === "received") { label = "Queued"; cls = "Queued"; working = true; }
+      else if (s === "printing") { label = "Printing"; cls = "Printing"; working = true; }
+      else if (s === "cancelled") { label = "Cancelled"; cls = "Cancelled"; }
+      else if (s !== "printed") { label = "Error"; cls = "Error"; }
+      var li = document.createElement("li"), top = document.createElement("div"); top.className = "top";
+      var n = document.createElement("span"); n.className = "n"; n.textContent = j.name;
+      var st = document.createElement("span"); st.className = "st " + cls; st.textContent = label;
+      top.appendChild(n); top.appendChild(st); li.appendChild(top);
+      if (cls === "Error") { var em = document.createElement("div"); em.className = "hint"; em.textContent = s.replace(/^error:\s*/, ""); li.appendChild(em); }
+      if (j.second) {
+        var box = document.createElement("div"); box.className = "second";
+        var hint = (printer && printer.hint) ? printer.hint : "Turn the pages over and put them back in the tray.";
+        box.appendChild(document.createTextNode("Side 1 is printed. " + hint + " Then tap the button for side 2. (Available for 20 minutes.)"));
+        box.appendChild(document.createElement("br"));
+        var b1 = document.createElement("button"); b1.textContent = "Print second side"; b1.onclick = function () { secondSide(id, false); };
+        var b2 = document.createElement("button"); b2.className = "g"; b2.textContent = "Cancel"; b2.onclick = function () { secondSide(id, true); };
+        box.appendChild(b1); box.appendChild(b2); li.appendChild(box);
+      }
+      ul.appendChild(li);
+    });
+    if (!working) { clearInterval(timer); timer = null; }
+  }).catch(function () {});
+}
+</script>
+</body>
+</html>
