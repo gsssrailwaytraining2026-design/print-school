@@ -51,6 +51,14 @@
   .second button{margin:10px 8px 0 0;padding:11px 14px;font-size:15px;font-weight:700;border:0;border-radius:8px;background:#16a34a;color:#fff}
   .second button.g{background:#e2e8f0;color:#0f172a}
   .hide{display:none}
+.sm{padding:10px 14px;font-size:14px;font-weight:700;border:0;border-radius:8px;background:#2563eb;color:#fff}
+  .sm.g{background:#e2e8f0;color:#0f172a}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.88);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:12px}
+  .mbox{background:#fff;border-radius:14px;padding:14px;width:100%;max-width:560px}
+  .mbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  #cropStage{display:flex;justify-content:center;background:#0f172a;border-radius:8px;padding:6px}
+  #cropCv{touch-action:none;max-width:100%}
+  .hide{display:none!important}
 </style>
 </head>
 <body>
@@ -106,26 +114,15 @@
       <h3>Front of card</h3>
       <input type="file" id="idFront" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
       <div class="prev"><img id="prevFront" alt="" class="hide"><span id="phFront" style="color:#94a3b8">Preview</span></div>
-      <label for="rotFront">Rotate front</label>
-      <select id="rotFront">
-        <option value="0">No rotation</option>
-        <option value="90">90&deg; right</option>
-        <option value="180">180&deg;</option>
-        <option value="270">90&deg; left</option>
-      </select>
+      <p class="hint">After choosing the photo, drag the corners so only the card is inside the box.</p>
+      <button type="button" class="sm g hide" id="editFront" style="margin-top:8px">Crop again</button>
     </div>
     <div class="card">
       <h3>Back of card</h3>
       <input type="file" id="idBack" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
       <div class="prev"><img id="prevBack" alt="" class="hide"><span id="phBack" style="color:#94a3b8">Preview</span></div>
-      <label for="rotBack">Rotate back</label>
-      <select id="rotBack">
-        <option value="0">No rotation</option>
-        <option value="90">90&deg; right</option>
-        <option value="180">180&deg;</option>
-        <option value="270">90&deg; left</option>
-      </select>
-      <label class="chk"><input type="checkbox" id="idEnh" checked> Auto-enhance</label>
+      <button type="button" class="sm g hide" id="editBack" style="margin-top:8px">Crop again</button>
+      <label class="chk"><input type="checkbox" id="idEnh"> Auto-enhance (only for faint photos)</label>
     </div>
   </div>
 
@@ -155,6 +152,18 @@
     <ul id="jobs"></ul>
   </div>
 </div>
+
+<div id="cropModal" class="modal hide"><div class="mbox">
+  <h3 id="cropTitle">Crop</h3>
+  <p class="hint" style="margin:0 0 8px">Drag the corners to fit the card. Drag inside the box to move it.</p>
+  <div id="cropStage"><canvas id="cropCv"></canvas></div>
+  <label class="chk"><input type="checkbox" id="cropLock" checked> Keep card shape</label>
+  <div class="mbtns">
+    <button type="button" class="sm g" id="cropRot">Rotate 90&deg;</button>
+    <button type="button" class="sm g" id="cropCancel">Cancel</button>
+    <button type="button" class="sm" id="cropOk">Use this crop</button>
+  </div>
+</div></div>
 
 <script>
 var $ = function (id) { return document.getElementById(id); };
@@ -206,20 +215,131 @@ function showTab(t) {
 $("tabDoc").onclick = function () { showTab("doc"); };
 $("tabId").onclick = function () { showTab("id"); };
 
-/* ---- ID card previews (rotate on screen to match the print) ---- */
-function wirePreview(fileId, rotId, imgId, phId) {
-  var f = $(fileId), r = $(rotId), img = $(imgId), ph = $(phId);
-  function rot() { img.style.transform = "rotate(" + r.value + "deg)"; }
-  f.onchange = function () {
-    if (f.files && f.files[0]) {
-      img.src = URL.createObjectURL(f.files[0]);
-      img.classList.remove("hide"); ph.classList.add("hide"); rot();
-    } else { img.classList.add("hide"); ph.classList.remove("hide"); }
-  };
-  r.onchange = rot;
+var RATIO = 1011 / 638;   /* ID card shape */
+/* =====================  ID CARD CROP TOOL  ===================== */
+var C = { img: null, rot: 0, src: null, box: null, s: 1, cb: null, drag: null };
+
+function loadBitmap(file) {
+  if (window.createImageBitmap) {
+    return createImageBitmap(file, { imageOrientation: "from-image" }).catch(function () { return loadImg(file); });
+  }
+  return loadImg(file);
 }
-wirePreview("idFront", "rotFront", "prevFront", "phFront");
-wirePreview("idBack", "rotBack", "prevBack", "phBack");
+function loadImg(file) {
+  return new Promise(function (ok, no) {
+    var u = URL.createObjectURL(file), im = new Image();
+    im.onload = function () { ok(im); }; im.onerror = function () { no(new Error("Cannot read this photo.")); }; im.src = u;
+  });
+}
+function buildSrc() {
+  var im = C.img, r = C.rot, iw = im.width, ih = im.height;
+  var sw = (r % 180) ? ih : iw, sh = (r % 180) ? iw : ih, k = Math.min(1, 2400 / Math.max(sw, sh));
+  var cv = document.createElement("canvas"); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+  var x = cv.getContext("2d"); x.translate(cv.width / 2, cv.height / 2); x.rotate(r * Math.PI / 180);
+  x.drawImage(im, -iw * k / 2, -ih * k / 2, iw * k, ih * k);
+  C.src = cv;
+  var maxW = Math.min(window.innerWidth - 56, 520), maxH = window.innerHeight * 0.5;
+  C.s = Math.min(maxW / cv.width, maxH / cv.height);
+  var c = $("cropCv"); c.width = Math.round(cv.width * C.s); c.height = Math.round(cv.height * C.s);
+}
+function resetBox() {
+  var W = C.src.width, H = C.src.height;
+  if ($("cropLock").checked) {
+    var w = W * 0.92, h = w / RATIO;
+    if (h > H * 0.92) { h = H * 0.92; w = h * RATIO; }
+    C.box = { x: (W - w) / 2, y: (H - h) / 2, w: w, h: h };
+  } else C.box = { x: W * 0.04, y: H * 0.04, w: W * 0.92, h: H * 0.92 };
+}
+function drawCrop() {
+  var c = $("cropCv"), x = c.getContext("2d"), s = C.s, b = C.box, cw = c.width, ch = c.height;
+  x.clearRect(0, 0, cw, ch); x.drawImage(C.src, 0, 0, cw, ch);
+  x.fillStyle = "rgba(0,0,0,.55)";
+  x.fillRect(0, 0, cw, b.y * s); x.fillRect(0, (b.y + b.h) * s, cw, ch - (b.y + b.h) * s);
+  x.fillRect(0, b.y * s, b.x * s, b.h * s); x.fillRect((b.x + b.w) * s, b.y * s, cw - (b.x + b.w) * s, b.h * s);
+  x.strokeStyle = "#fff"; x.lineWidth = 2; x.strokeRect(b.x * s, b.y * s, b.w * s, b.h * s);
+  x.fillStyle = "#2563eb"; x.strokeStyle = "#fff";
+  corners().forEach(function (p) { x.beginPath(); x.arc(p[0] * s, p[1] * s, 10, 0, 6.2832); x.fill(); x.stroke(); });
+}
+function corners() { var b = C.box; return [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]; }
+function srcPoint(e) {
+  var r = $("cropCv").getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * C.src.width, y: (e.clientY - r.top) / r.height * C.src.height };
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+$("cropCv").addEventListener("pointerdown", function (e) {
+  if (!C.src) return;
+  var p = srcPoint(e), cs = corners(), hitR = 30 / C.s, b = C.box, i, best = -1, bd = 1e9;
+  for (i = 0; i < 4; i++) { var d = Math.hypot(cs[i][0] - p.x, cs[i][1] - p.y); if (d < hitR && d < bd) { bd = d; best = i; } }
+  if (best >= 0) C.drag = { kind: "corner", opp: cs[(best + 2) % 4] };
+  else if (p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) C.drag = { kind: "move", dx: p.x - b.x, dy: p.y - b.y };
+  else C.drag = null;
+  if (C.drag) { try { $("cropCv").setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); }
+});
+$("cropCv").addEventListener("pointermove", function (e) {
+  var d = C.drag; if (!d) return;
+  var p = srcPoint(e), W = C.src.width, H = C.src.height, b = C.box;
+  if (d.kind === "move") {
+    b.x = clamp(p.x - d.dx, 0, W - b.w); b.y = clamp(p.y - d.dy, 0, H - b.h);
+  } else {
+    var ox = d.opp[0], oy = d.opp[1], px = clamp(p.x, 0, W), py = clamp(p.y, 0, H);
+    var sx = px >= ox ? 1 : -1, sy = py >= oy ? 1 : -1, w, h, minW = 60;
+    if ($("cropLock").checked) {
+      w = Math.max(Math.abs(px - ox), Math.abs(py - oy) * RATIO);
+      var maxW = sx > 0 ? W - ox : ox, maxH = sy > 0 ? H - oy : oy;
+      if (w > maxW) w = maxW; h = w / RATIO;
+      if (h > maxH) { h = maxH; w = h * RATIO; }
+      if (w < minW) { w = minW; h = w / RATIO; }
+    } else { w = Math.max(Math.abs(px - ox), minW); h = Math.max(Math.abs(py - oy), minW); }
+    b.x = sx > 0 ? ox : ox - w; b.y = sy > 0 ? oy : oy - h; b.w = w; b.h = h;
+    b.x = clamp(b.x, 0, W - b.w); b.y = clamp(b.y, 0, H - b.h);
+  }
+  drawCrop(); e.preventDefault();
+});
+function endDrag() { C.drag = null; }
+$("cropCv").addEventListener("pointerup", endDrag); $("cropCv").addEventListener("pointercancel", endDrag);
+$("cropLock").onchange = function () { if (C.src) { resetBox(); drawCrop(); } };
+$("cropRot").onclick = function () { C.rot = (C.rot + 90) % 360; buildSrc(); resetBox(); drawCrop(); };
+function closeCrop(result) {
+  $("cropModal").classList.add("hide"); document.body.style.overflow = "";
+  var cb = C.cb; C.cb = null; C.src = null; if (cb) cb(result);
+}
+$("cropCancel").onclick = function () { closeCrop(null); };
+$("cropOk").onclick = function () {
+  var b = C.box, k = Math.min(1, 2200 / b.w), out = document.createElement("canvas");
+  out.width = Math.round(b.w * k); out.height = Math.round(b.h * k);
+  out.getContext("2d").drawImage(C.src, b.x, b.y, b.w, b.h, 0, 0, out.width, out.height);
+  out.toBlob(function (blob) {
+    if (!blob) { closeCrop(null); return; }
+    closeCrop({ blob: blob, url: URL.createObjectURL(blob) });
+  }, "image/jpeg", 0.92);
+};
+function openCrop(file, title, cb) {
+  loadBitmap(file).then(function (im) {
+    C.img = im; C.rot = 0; C.cb = cb; $("cropTitle").textContent = title;
+    $("cropModal").classList.remove("hide"); document.body.style.overflow = "hidden";
+    buildSrc(); resetBox(); drawCrop();
+  }).catch(function (e) { setMsg(e.message || "Cannot read this photo.", true); cb(null); });
+}
+
+/* front and back photos */
+var idState = { front: null, back: null };
+function wireId(role, label, fileId, imgId, phId, editId) {
+  var inp = $(fileId), img = $(imgId), ph = $(phId), edit = $(editId);
+  function run(file) {
+    openCrop(file, label, function (res) {
+      if (!res) { if (!idState[role]) { inp.value = ""; img.classList.add("hide"); ph.classList.remove("hide"); edit.classList.add("hide"); } return; }
+      idState[role] = { orig: file, blob: res.blob, url: res.url };
+      img.src = res.url; img.style.transform = ""; img.classList.remove("hide"); ph.classList.add("hide"); edit.classList.remove("hide");
+    });
+  }
+  inp.onchange = function () {
+    var f = inp.files && inp.files[0]; idState[role] = null;
+    if (f) run(f); else { img.classList.add("hide"); ph.classList.remove("hide"); edit.classList.add("hide"); }
+  };
+  edit.onclick = function () { if (idState[role]) run(idState[role].orig); };
+}
+wireId("front", "Front of card", "idFront", "prevFront", "phFront", "editFront");
+wireId("back", "Back of card", "idBack", "prevBack", "phBack", "editBack");
 
 function setMsg(text, bad) {
   var m = $("msg"); m.textContent = text || ""; m.className = bad ? "bad" : "";
@@ -247,13 +367,13 @@ function buildForm(preview) {
     fd.append("kind", "doc");
     url = preview ? "/preview" : "/print";
   } else {
-    if (!$("idFront").files[0] || !$("idBack").files[0]) {
-      setMsg("Please choose both the front and the back photo.", true); return null;
+    if (!idState.front || !idState.back) {
+      setMsg("Please choose and crop both the front and the back photo.", true); return null;
     }
-    fd.append("front", $("idFront").files[0]);
-    fd.append("back", $("idBack").files[0]);
-    fd.append("rf", $("rotFront").value);
-    fd.append("rb", $("rotBack").value);
+    fd.append("front", idState.front.blob, "front.jpg");
+    fd.append("back", idState.back.blob, "back.jpg");
+    fd.append("rf", "0");
+    fd.append("rb", "0");
     fd.append("enhance", $("idEnh").checked ? "1" : "0");
     fd.append("kind", "id");
     url = preview ? "/preview" : "/idcard";
